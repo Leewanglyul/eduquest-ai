@@ -24,6 +24,13 @@ reported to the PM before work continues.
 **The Collaboration Governance Package is authoritative for all collaboration-related design, implementation, UX and
 analytics decisions.**
 
+Product standard: [EduQuest Product Design and Differentiation](../product/eduquest-product-design-and-differentiation.md)
+is an approved cross-domain product synthesis and decision lens for new proposals; its core definition was approved by
+the PM on 2026-11-12. Review state: final independent R3 result PASS WITH CONDITIONS; the D-6 / pilot-14 authority
+correction is applied; expression-only confirmation PASS; PM staging decision approved (2026-11-15); not yet
+committed, and commit and push are separate decisions. It sits below levels 1 and 2 and above level 3, and never overrides either; its conflict decisions K-1 to K-8 (PM,
+2026-11-15) are recorded in its section 17.
+
 Data governance documents in `docs/pilot/` (data list, notices, retention, deletion, sign-off) sit beside level 2: a
 collaboration feature must satisfy both before real students use it.
 
