@@ -6,8 +6,11 @@ at C-4 (C-4 FAIL / BLOCKER, PLAY-E5-1 FAIL / BLOCKER; F.13); OFF Return **PASS /
 Local Windows Korean IME checks: **IME-1 PASS; IME-2 PASS WITH OBSERVATION; IME-3 PASS AFTER FIX** (PM, 2026-11-07; F.16).
 Migration 34 on Acceptance: **APPLIED; APPLY PASS, POST-A PASS, POST-B PASS** (PM, 2026-11-08; F.17). Acceptance
 migration count is now 34.
-Gate 3 data on Acceptance is **retained temporarily** for defect investigation; no cleanup has been done. Each step needs
-its own approval (section E); no action implies the next.
+Gate 3 data retention: the section B deletion deadline (2026-11-10 18:00 KST) was **missed**; it is not extended and not
+treated as met (PM, 2026-11-12; F.18). Hosted Gate 3 review: **closed without a rerun; Gate 3 is NOT passed**; C-4 and
+PLAY-E5-1 remain hosted **FAIL / BLOCKER** (F.18). E-6: **preparation only; execution NOT approved.**
+Gate 3 data on Acceptance stays **unchanged until E-6 is approved**; no cleanup has been done. Each step needs its own
+approval (section E); no action implies the next.
 
 | Approval | State |
 |---|---|
@@ -19,7 +22,8 @@ its own approval (section E); no action implies the next.
 | E-5 Hosted Gate 3 execution | approved (PM, 2026-11-03; D-E5-6 satisfied) and executed: **STOPPED / NO-GO** at C-4 (F.13) |
 | OFF Return (both flags false, fresh Git-triggered OFF Preview, OFF probes) | approved and executed: **PASS / CLOSED** (PM, 2026-11-03; F.14) |
 | Migration 34 Acceptance apply (owner-run SQL Editor package) | executed: **PASS** (PM, 2026-11-08; F.17); rollback not run |
-| E-6 Cleanup | **not approved**; Gate 3 data retained temporarily for defect investigation |
+| Hosted Gate 3 review | **closed without a rerun** (PM, 2026-11-12; F.18); not a Gate 3 pass: C-4 and PLAY-E5-1 remain hosted FAIL / BLOCKER |
+| E-6 Cleanup | **preparation** (PM, 2026-11-12; F.18); **execution not approved**; Gate 3 data unchanged; deletion deadline 2026-11-10 18:00 KST missed |
 
 Basis: [Stage 1 Gate 3 Integrated Implementation Package](stage1-gate3-integrated-implementation-package.md)
 (sections 6 to 10, 13), Teacher Package Specification 7.1 (G3-D1 to G3-D7), Operational UX OX-1, OX-12.
@@ -37,6 +41,8 @@ Basis: [Stage 1 Gate 3 Integrated Implementation Package](stage1-gate3-integrate
 | **OFF Return** | **PASS / CLOSED** (PM, 2026-11-03) | both Preview flag rows `false` (branch-scoped, remove-then-add); push `9545ba1..cd34af5`; fresh Git Preview `dpl_2mnZCKWoHePSx8YEWtLKsHcT5gai` Ready, target Preview, branch `m2/m2-1-content-pipeline`, built from `cd34af5`, branch alias on it; owner browser: `/student/crosswords` 404, invalid team-state 404 `{"error":"NOT_FOUND"}`, invalid `/live` 404, `/student/sign-in` and `/teacher/sign-in` load; Production unchanged and OFF (F.14) |
 | **Local Windows Korean IME checks** | **IME-1 PASS; IME-2 PASS WITH OBSERVATION; IME-3 PASS AFTER FIX** (PM, 2026-11-07) | Scope: local only, Windows 11 Chrome, Microsoft Korean IME, two student browsers, local Supabase. Initial IME-3 FAIL / BLOCKER, now CLOSED after the R9 tail-guard fix. A hosted rerun is **not** approved by this result (F.16) |
 | **Migration 34 Acceptance apply** | **PASS** (PM, 2026-11-08) | PRE-1 v2 20 of 20 checked rows ok, row 36 PASS; APPLY `M34 APPLY COMMITTED`; history 34, latest `20261103000001`; `fn_crossword_play_input_mode` fingerprint `e1576f18…`, `fn_crossword_play_save` fingerprint `b2eccd4a…`; POST-A rows 0–31 true, row 99 PASS; POST-B rows 0–31 true, row 99 PASS. The first APPLY failed its POST guard and rolled back with no DB change. Preview OFF was not re-verified after the successful APPLY (F.17). Preview ON, a hosted Gate 3 rerun and E-6 are **not** approved by this result |
+| **Retention deadline / Hosted Gate 3 review** | deadline **MISSED**; review **CLOSED WITHOUT A RERUN** (PM, 2026-11-12) | Section B deadline 2026-11-10 18:00 KST not met; no extension, no retroactive compliance. No hosted rerun on the retained data. **Not a Gate 3 pass:** C-4 and PLAY-E5-1 remain hosted FAIL / BLOCKER; the fixes remain LOCAL PASS; Migration 34 on Acceptance remains PASS (F.18) |
+| **E-6 preparation: local FK / cascade dry run** | **PASS** (PM, 2026-11-12) | Local Docker DB only, one run, rolled back: 94 PASS / 0 FAIL / 1 record; steps 1-3 executed; steps 4-5 (Dashboard auth removal) structural only; no persistent change. Acceptance inventory not run; **E-6 execution not approved** (F.18) |
 
 ---
 
@@ -83,6 +89,11 @@ queries and reports, the owner runs any hosted SQL.
 **Deletion deadline (PM decision, 2026-11-03):** all Gate 3 data above marked for deletion is deleted by the
 **earlier** of (a) **72 hours after the PM closes the Hosted Gate 3 review**, or (b) **2026-11-10 18:00 KST**. No automatic
 extension. Cleanup happens only after the PM has reviewed the results (E-6).
+
+**Deadline outcome (PM, 2026-11-12; F.18):** deadline (b), 2026-11-10 18:00 KST, was **not met** and is recorded as
+missed. There is no extension (to 2026-11-13 or any other date) and no retroactive compliance. No data was deleted after
+the deadline, because E-6 was not approved; the data stays unchanged until E-6 is approved. A future hosted rerun needs
+new data and its own retention deadline.
 
 ---
 
@@ -293,7 +304,7 @@ Each approval covers only its own row. **No action implies the next approval.**
 | E-3 | **Flag change** | setting both Preview flags ON for the branch (step 2) and back OFF (step 9) | Production, other branches, other variables, a redeploy |
 | E-4 | **Preview redeploy** | one redeploy after ON (step 3) and one after OFF (step 10) | Production, promote, aliases, rollback |
 | E-5 | **Hosted Gate 3 execution** | setup with SMOKE accounts, C-1 to C-13, timing, OFF Return checks | cleanup, real accounts, real data |
-| E-6 | **Cleanup** | section B deletes, after the PM closes the review | the W1 baseline, audit records, the test puzzle |
+| E-6 | **Cleanup** | section B deletes, after the PM closes the review | the W1 baseline, audit records (Puzzle T and Puzzle I are delete targets since D-E5-1) |
 
 Decided by the PM (2026-11-03): Gate-3-only test accounts (TD-1); the deletion deadline (section B); the C-1 probe and
 all browser checks use the PM's Vercel-signed-in browser: no protection-bypass secret is created and Preview protection
@@ -326,7 +337,7 @@ holds counts and pass/fail results only, no raw SQL output.
 | D-E5-1 | The Gate-3-only teacher **owns** a neutral Gate-3-only word set, **Puzzle T** (team assignment) and **Puzzle I** (individual assignment, C-12). All three are **temporary E-6 cleanup targets**; this **amends** section B (the test puzzle is no longer retained). The cleanup delete order is **not final** until a local FK / cascade dry run proves it (F.12) | assignment needs the actor to manage the puzzle (`fn_crossword_actor_manages`); `crossword_puzzles`, `content_sets` and `classrooms` owners are `ON DELETE RESTRICT` |
 | D-E5-2 | **W1 is not used for C-12.** C-12 uses Puzzle I, an individual assignment in the Gate 3 Course Room. W1 stays **read-only** and must remain **1 attempt / 1 member / 0 events** before and after | TD-9 |
 | D-E5-3 | **Hosted flag combinations:** ON/ON during E-5; OFF/OFF during the OFF Return. The two mixed combinations rely on the existing local tests (`crossword-team-flags`, HP-10); **no additional hosted flag window** is created for them | C-1 |
-| D-E5-4 | C-11 includes the **permanent deletion of Gate 3 student S5**, run only **after every check that needs five students**; afterwards the remaining four accounts and the team state are verified | pgTAP 00018 "Erasure (G4)" |
+| D-E5-4 | C-11 includes the **permanent deletion of Gate 3 student S5**, run only **after every check that needs five students**; afterwards the remaining four accounts and the team state are verified (plan-time record, 2026-11-03; C-11 was never executed and S5 was **not** deleted, F.13; the current cleanup basis is 1 teacher + 5 students = 6 auth users, F.12 / F.18) | pgTAP 00018 "Erasure (G4)" |
 | D-E5-5 | The **existing Pilot School** id is used; **no new school row or id**; the one-school hygiene check (`count(distinct school_id) = 1`, runbook 02 D) is kept | runbook 02 |
 | D-E5-6 | E-5 starts only on the PM's explicit confirmation of a **continuous 90-minute run slot** | - |
 
@@ -404,7 +415,7 @@ Setup time = S3 − S0. It is separate from C-10, which starts at the open annou
 | 11 | **C-7** | 1팀: G3-S1 submits while G3-S3 types; every member sees completion; participation only after completion; premature-submit note (HP-8); then 2팀 completes | SQL status, events, credits; screens |
 | 12 | **C-10** ends | ≥ 90 % of present students made a first input; device faults logged separately | timing log |
 | 13 | **C-12** (D-E5-2) | G3-S1 plays the Puzzle I individual assignment: no team payload, no team-state polling, STALE reloads; W1 read-only check still 1 attempt / 1 member / 0 events | screens, SQL counts |
-| 14 | **C-11** (D-E5-4; last check, after every five-student check) | SQL counts before; the owner permanently deletes G3 학생5's auth user in the Dashboard; SQL after: 2팀 solves kept, only that student's credits gone, their cells keep a NULL writer; **the remaining four accounts** are active and sign in; **team state**: 1팀 3 members unchanged, 2팀 1 member, attempts intact | SQL counts before and after, sign-in check |
+| 14 | **C-11** (D-E5-4; last check, after every five-student check) | SQL counts before; the owner permanently deletes G3 학생5's auth user in the Dashboard; SQL after: 2팀 solves kept, only that student's credits gone, their cells keep a NULL writer; **the remaining four accounts** are active and sign in (plan-time step; not executed, E-5 stopped before C-11, S5 not deleted, F.13); **team state**: 1팀 3 members unchanged, 2팀 1 member, attempts intact | SQL counts before and after, sign-in check |
 | 15 | **C-13** OFF Return | D.1 O-1 to O-6 (each env change and the fresh Git-triggered Preview push needs its approval at that time); owner SQL: Gate 3 data kept, counts recorded; W1 identical | CLI, probes, SQL |
 
 ### F.8 Browser and profile allocation
@@ -419,7 +430,7 @@ secret), each signed in to EduQuest with **one** Gate 3 account only:
 | G3-S2 | G3 학생2 | 1팀 | C-4 observer, **throttled** |
 | G3-S3 | G3 학생3 | 1팀 | C-5 response keys, C-7 typing |
 | G3-S4 | G3 학생4 | 2팀 | C-8 caller |
-| G3-S5 | G3 학생5 | 2팀 | C-6; C-11 (permanently deleted, last) |
+| G3-S5 | G3 학생5 | 2팀 | C-6; C-11 (planned permanent deletion, last; not executed, S5 still exists, F.13) |
 
 No incognito windows (they share one session). Galaxy Tab, phones and TalkBack are optional, not blocking (package
 decision #6).
@@ -491,14 +502,17 @@ The repository receives summaries only: counts and pass / fail, no ids, no raw S
 1. The room. This cascades to enrolments, both assignments, teams, members, attempts, attempt members, cell writers, solves, credits and help requests.
 2. Puzzles T and I.
 3. The word set.
-4. The remaining four student auth users. Each cascades to its profile, student and student account.
+4. The five student auth users (G3 학생1 … G3 학생5; S5 was not deleted, F.13). Each cascades to its profile, student and student account.
+   Accounts in scope: 1 teacher + 5 students = 6 auth users (step 4 removes 5, step 5 removes 1).
 5. The teacher's auth user.
 
-Derived from the RESTRICT owner keys; **not final** until the local dry run passes.
+Derived from the RESTRICT owner keys. Local dry run 2026-11-12 (F.18): steps 1-3 executed and PASS; steps 4-5 (Dashboard
+auth user removal) checked structurally only. The order stays provisional until E-6 is approved.
 
 **Local FK / cascade dry run (required before the order is final and before E-6 is proposed):** on the local stack,
 with equivalent data (one teacher, word set, Puzzle T and I, both assignments, two teams, attempts with cell writers,
-solves, credits and a help request, one already-deleted student), Claude runs the delete sequence and proves:
+solves, credits and a help request, five live students and no already-deleted student, matching Acceptance where S5 was
+not deleted, F.13), Claude runs the delete sequence and proves:
 - each RESTRICT key (`classrooms`, `content_sets`, `crossword_puzzles` owners) blocks as expected out of order;
 - the room delete cascades as listed, and the member cleanup trigger and the mode-lock trigger do not block it;
 - `content_sets.classroom_id` becomes NULL before the set delete; `content_import_batches` and `account_batches`
@@ -523,7 +537,7 @@ solves, credits and a help request, one already-deleted student), Claude runs th
 - P2POST-8 and P2POST-9 are back to their pre-state values.
 - The audit row count is **unchanged**; audit rows are retained, and actor ids become NULL.
 - The W1 check is identical to the pre-state.
-- The migration count is unchanged (33).
+- The migration count is unchanged: 34, latest `20261103000001` (Migration 34 applied, F.17).
 
 **Outside the database:**
 - the owner deletes the password-manager entries, screenshots and raw evidence files;
@@ -928,3 +942,57 @@ committed and are not part of the tracked repository contents.
 - E-6 cleanup.
 
 Gate 3 data on Acceptance stays retained and untouched.
+
+### F.18 Retention deadline missed; Hosted Gate 3 review closed without a rerun; E-6 preparation (PM, 2026-11-12)
+
+| Item | State |
+|---|---|
+| Section B deletion deadline (2026-11-10 18:00 KST) | **MISSED**; not extended; not treated as met |
+| Data deleted after the deadline | none: E-6 was not approved, so nothing was deleted |
+| Hosted Gate 3 review | **closed without a rerun** on the retained data; this is **not** a Gate 3 pass |
+| C-4 shared-board synchronization | hosted **FAIL / BLOCKER** stands; Fix 1 **LOCAL PASS** |
+| PLAY-E5-1 Hangul-cell validation | hosted **FAIL / BLOCKER** stands; Fix 2 **LOCAL PASS** |
+| Migration 34 on Acceptance | **PASS** (F.17), unchanged |
+| E-6 | **preparation**; **execution NOT approved** |
+| Local FK / cascade dry run | **PASS** (PM-reviewed) |
+| Acceptance read-only inventory | prepared; **not run** |
+
+**PM decisions (2026-11-12).**
+- The deadline is recorded as missed. There is no extension, to 2026-11-13 or any other date, and no retroactive
+  compliance.
+- The PM closed the Hosted Gate 3 review without a rerun on the retained data. Gate 3 stays **NO-GO**; it is not passed.
+- The retained Gate 3 data stays unchanged until E-6 is approved.
+- Work moves to E-6 preparation. E-6 execution is a separate approval.
+- A future hosted rerun needs its own approval, new data and a new retention deadline. The existing attempt is not
+  reused.
+- Out of scope for this preparation: Preview flag changes, a fresh Preview, OFF probes.
+
+**Cleanup targets.** Puzzle T and Puzzle I are delete targets (section B, D-E5-1). F.13 records only that Puzzle I "was
+not deployed", so whether Puzzle I exists on Acceptance, and whether it is assigned, stays **unconfirmed** until the
+read-only inventory is run. Puzzle I is deleted only if the inventory shows it and the owner's private cleanup record
+holds its id.
+
+**Local FK / cascade dry run (2026-11-12): PASS.**
+- Scope: local Docker DB only (unix socket inside the local container; no hosted connection, no linked project, no
+  hosted profile). One run, inside one transaction, rolled back.
+- Fixture: its own id namespace and name tag, no Acceptance id. Shape: one teacher, five students, the Course Room, the
+  word set, Puzzle T and Puzzle I, a team assignment with two teams (3 + 2), a team attempt with cell writers, solves and
+  credits, a help request, an individual attempt, and separate control data that is not a target.
+- Result: 94 PASS / 0 FAIL / 1 record.
+- Steps 1-3 of F.12 (Course Room, Puzzle T and Puzzle I, word set) executed:
+  - every Gate 3 target count was 0 afterwards, apart from the account rows that steps 4-5 remove;
+  - the teacher's RESTRICT blockers (rooms, sets, puzzles) went from 1,1,2 to 0,0,0;
+  - control data, audit rows, W1, the migration count and latest version, and the function, FK and trigger
+    fingerprints were unchanged.
+- Steps 4-5 (auth user removal in the Dashboard) were **not** simulated. They were checked structurally only: the FK
+  rules, and no remaining dependent rows or RESTRICT blockers after step 3.
+- After the rollback: fixture rows 0, and every baseline value identical. No persistent change.
+
+**Irreversible boundary.** The first irreversible step is **deleting the Course Room on Acceptance** (F.12 step 1).
+It, and every later delete including the Dashboard auth user removal, runs only after a separate E-6 approval.
+
+**Still not approved:**
+- running the Acceptance read-only inventory;
+- E-6 execution;
+- Preview flag changes, a fresh Preview, OFF probes;
+- a hosted Gate 3 rerun.
