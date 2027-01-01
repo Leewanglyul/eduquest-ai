@@ -211,15 +211,58 @@ describe("student routes: allow-listed shapes", () => {
     await startOrResume(studentRow[s2.id], teamAssignment);
     expect(await attemptOf(studentRow[s2.id], teamAssignment)).toBe(await attemptOf(studentRow[s1.id], teamAssignment));
     const p = (await call(stateGET as Handler, "state", teamAssignment)).json as unknown as PlayPayload;
-    expect(Object.keys(p).sort()).toEqual(["assignmentId", "attempt", "cells", "closesAt", "given", "limits", "puzzle", "readonly", "team", "v"]);
+    expect(Object.keys(p).sort()).toEqual(["assignmentId", "attempt", "cells", "closesAt", "given", "limits", "owner", "puzzle", "readonly", "team", "v"]);
     expect(p.team).toEqual({ label: "1팀", memberCount: 2 });
+  });
+
+  it("owner: an opaque tag, different per student and assignment; a screen of another student is refused before anything is saved", async () => {
+    as(s1);
+    const p1 = await startOrResume(studentRow[s1.id], teamAssignment);
+    const solo1 = await startOrResume(studentRow[s1.id], soloAssignment);
+    const p2 = await startOrResume(studentRow[s2.id], teamAssignment);
+    expect(p1.owner).toMatch(/^[0-9a-f]{32}$/);
+    expect(new Set([p1.owner, p2.owner, solo1.owner]).size).toBe(3);
+    expect(studentRow[s1.id].replace(/-/g, "")).not.toContain(p1.owner);
+    as(s2); // s2 signed in on the device where s1's screen is still open
+    const send = (owner: string) =>
+      (savePOST as Handler)(
+        new Request("http://localhost/x/api/save", {
+          method: "POST",
+          headers: { "sec-fetch-site": "same-origin", "content-type": "application/json", "x-play-owner": owner },
+          body: JSON.stringify({ patch: {}, activeMs: 0 }),
+        }),
+        { params: Promise.resolve({ assignmentId: teamAssignment }) },
+      );
+    const refused = await send(p1.owner);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: "OTHER_STUDENT" });
+    expect((await send(p2.owner)).status).toBe(200);
+  });
+
+  it("H-5: a late save keeps the teammate's newer letter, saves the rest and names only the cells", async () => {
+    as(s2);
+    const p = (await call(stateGET as Handler, "state", teamAssignment)).json as unknown as PlayPayload;
+    const free = p.puzzle.words
+      .flatMap((w) => Array.from({ length: w.length }, (_, k) => `${w.row + (w.direction === "down" ? k : 0)},${w.col + (w.direction === "across" ? k : 0)}`))
+      .filter((k, i, all) => p.given[k] === undefined && p.cells[k] === undefined && all.indexOf(k) === i);
+    const [a, b] = free.slice(-2);
+    expect((await call(savePOST as Handler, "save", teamAssignment, { patch: { [a]: "나" }, expected: { [a]: null }, activeMs: 0 })).json.conflicts).toEqual([]);
+    as(s1); // was offline: had seen both cells empty
+    const late = await call(savePOST as Handler, "save", teamAssignment, { patch: { [a]: "가", [b]: "다" }, expected: { [a]: null, [b]: null }, activeMs: 0 });
+    expect(late.status).toBe(200);
+    expect(Object.keys(late.json).sort()).toEqual(["conflicts", "filled", "revision"]);
+    expect(late.json.conflicts).toEqual([a]);
+    const now = (await call(stateGET as Handler, "state", teamAssignment)).json as unknown as PlayPayload;
+    expect([now.cells[a], now.cells[b]]).toEqual(["나", "다"]);
+    // leave the grid as the next tests expect it
+    expect((await call(savePOST as Handler, "save", teamAssignment, { patch: { [a]: null, [b]: null }, activeMs: 0 })).status).toBe(200);
   });
 
   it("an individual payload is exactly as before: no team key", async () => {
     as(s1);
     await startOrResume(studentRow[s1.id], soloAssignment);
     const p = (await call(stateGET as Handler, "state", soloAssignment)).json;
-    expect(Object.keys(p).sort()).toEqual(["assignmentId", "attempt", "cells", "closesAt", "given", "limits", "puzzle", "readonly", "v"]);
+    expect(Object.keys(p).sort()).toEqual(["assignmentId", "attempt", "cells", "closesAt", "given", "limits", "owner", "puzzle", "readonly", "v"]);
   });
 
   it("list rows: a team row carries team.waiting; an individual row keeps its exact keys", async () => {

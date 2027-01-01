@@ -1052,6 +1052,9 @@ isOneToOne: false
 "fn_crossword_team_record_solves":
 { Args: { "p_attempt_id": string,"p_keys": (string)[] }; Returns: undefined
                            },
+"fn_crossword_team_save":
+{ Args: { "p_active_ms": number,"p_attempt_id": string,"p_expected": Json,"p_patch": Json,"p_student_id": string }; Returns: Json
+                           },
 "fn_crossword_team_state":
 { Args: { "p_attempt_id": string,"p_known_revision": number,"p_student_id": string }; Returns: Json
                            },

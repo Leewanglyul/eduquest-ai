@@ -198,7 +198,7 @@ describe("list, open, resume", () => {
   it("the payload has an allow-listed shape and never the key", async () => {
     as(stu1);
     const p = await startOrResume(studentRow[stu1.id], normal.assignmentId);
-    expect(Object.keys(p).sort()).toEqual(["assignmentId", "attempt", "cells", "closesAt", "given", "limits", "puzzle", "readonly", "v"]);
+    expect(Object.keys(p).sort()).toEqual(["assignmentId", "attempt", "cells", "closesAt", "given", "limits", "owner", "puzzle", "readonly", "v"]);
     expect(Object.keys(p.puzzle).sort()).toEqual(["cols", "inputMode", "rows", "title", "words"]);
     // PLAY-E5-1: one word for the whole puzzle, never a letter, a cell key or a per-cell mode
     expect(["hangul", "mixed"]).toContain(p.puzzle.inputMode);

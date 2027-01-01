@@ -1,5 +1,6 @@
 import "server-only";
 
+import { TemporaryError, technicalCode } from "@/lib/temporary-error";
 import { playErrorCode } from "./messages";
 import type { PlayErrorCode } from "./types";
 
@@ -27,4 +28,16 @@ export function unwrapPlay<T>(result: { data: unknown; error: DbError | null }):
     throw result.error;
   }
   return result.data as T;
+}
+
+/** PostgREST: `.single()` found no row. That is an answer ("not there"), not an outage. */
+const NO_ROWS = "PGRST116";
+
+/**
+ * The data of a read, with a FAILED read kept apart from an EMPTY one: a database error becomes a TemporaryError (the
+ * browser keeps the letters and tries again); "no row" stays null and the caller decides what that means.
+ */
+export function orTemporary<T>(result: { data: T; error: { code?: string } | null }): T {
+  if (result.error && result.error.code !== NO_ROWS) throw new TemporaryError(technicalCode(result.error));
+  return result.data;
 }

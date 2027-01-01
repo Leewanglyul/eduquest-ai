@@ -3,7 +3,7 @@
  * The board owns the state and the side effects; these functions only decide.
  */
 import { lockedPendingKeys, mergeTeamCells, teammateChanges, type TeamSnapshot } from "@/features/crossword/play/team";
-import type { CellKey, TeamState } from "@/features/crossword/play/types";
+import type { CellKey, CheckResult, TeamState } from "@/features/crossword/play/types";
 import type { ApiResult } from "./play-api";
 import type { ApplyResult } from "./team-poller";
 
@@ -107,6 +107,18 @@ export function makeLockedRecovery(pollNow: () => Promise<void>, readGiven: () =
     await pollNow();
     return new Set(Object.keys(readGiven()));
   };
+}
+
+/**
+ * H-4: the results that still describe what is on screen. A letter typed (or a teammate's letter shown) while the check
+ * was on its way was not checked, so its cell gets no mark.
+ */
+export function freshResults(
+  results: readonly CheckResult[],
+  asked: Readonly<Record<CellKey, string>>,
+  now: Readonly<Record<CellKey, string>>,
+): CheckResult[] {
+  return results.filter((r) => asked[r.key] === now[r.key]);
 }
 
 /**

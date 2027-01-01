@@ -154,9 +154,11 @@ describe("routes", () => {
     const body = guard.slice(guard.indexOf("export async function playRoute"));
     const flag = body.indexOf("isCrosswordPlayEnabled()");
     expect(flag, "flag check inside playRoute").toBeGreaterThan(-1);
-    for (const later of ["request.method", "isSameOrigin(request)", "request.json()", "requireActiveProfile()"]) {
+    for (const later of ["request.method", "isSameOrigin(request)", "readLimited(request", "requireActiveProfile()"]) {
       expect(body.indexOf(later), later).toBeGreaterThan(flag);
     }
+    // M-3: nobody who is not a signed-in student gets a body read
+    expect(body.indexOf("readLimited(request")).toBeGreaterThan(body.indexOf("getStudentIdForProfile(profile.id)"));
     expect(body.slice(flag, flag + 90)).toMatch(/return jsonError\("NOT_FOUND", 404\)/);
     const service = code(src("features/crossword/play/service.ts"));
     const start = service.slice(service.indexOf("export async function startOrResume"));

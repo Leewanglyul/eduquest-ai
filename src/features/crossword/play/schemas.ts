@@ -12,6 +12,8 @@ export const saveBodySchema = z
   .object({
     patch: z.record(cellKey, z.union([z.string().max(8), z.null()])),
     activeMs: z.number().int().min(0).max(60_000),
+    /** Team boards only: the letter this browser had last seen in each cell of the patch (H-5). Keys and letters only. */
+    expected: z.record(cellKey, z.union([z.string().max(8), z.null()])).optional(),
   })
   .strict();
 

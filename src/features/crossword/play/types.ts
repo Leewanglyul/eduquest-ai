@@ -30,8 +30,11 @@ export type PlayWord = {
 
 export type AttemptStatus = "in_progress" | "completed";
 
-/** What the save indicator shows (PM SP-3): saving, saved, or offline (the changes are kept and will be retried). */
-export const SAVE_STATES = ["saving", "saved", "offline"] as const;
+/**
+ * What the save indicator shows (PM SP-3): saving, saved, offline (the changes are kept and will be retried), or
+ * signedOut (the session ended; the changes are kept and are sent once the same student has signed in again).
+ */
+export const SAVE_STATES = ["saving", "saved", "offline", "signedOut"] as const;
 export type SaveState = (typeof SAVE_STATES)[number];
 
 export type PlayLimits = {
@@ -48,6 +51,11 @@ export type PlayLimits = {
 export type PlayPayload = {
   v: 1;
   assignmentId: string;
+  /**
+   * An opaque tag of "this student on this assignment" (a one-way hash, no id). The board sends it back with every call
+   * so that, after someone else signs in on a shared device, the letters left on this screen are never saved for them.
+   */
+  owner: string;
   attempt: { status: AttemptStatus; revision: number };
   puzzle: { title: string; rows: number; cols: number; words: PlayWord[]; inputMode: CrosswordInputMode };
   /** Letters the student was given: prefilled and revealed cells. */

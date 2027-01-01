@@ -4,7 +4,7 @@ import { isCollabPlayEnabled, isCrosswordPlayEnabled } from "@/lib/flags";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/types/database";
 import { requireAttemptId, requirePlayAccess } from "./access";
-import { PlayError, unwrapPlay } from "./errors";
+import { PlayError, orTemporary, unwrapPlay } from "./errors";
 import { pickNextPlayable, sortPlayable, stateOf, type PlayableRow } from "./list";
 import type { ResultView } from "./result";
 import { loadPlayPayload, loadTeamInfo } from "./payload";
@@ -62,6 +62,9 @@ async function chooseAttemptPrefill(puzzleId: string): Promise<string[]> {
     db.from("crossword_puzzles").select("rows, cols, seed, settings").eq("id", puzzleId).single(),
     db.from("crossword_words").select("number, direction, row, col, length, single").eq("puzzle_id", puzzleId),
   ]);
+  // the choice is frozen for the whole attempt: a failed read must not silently start it without given cells
+  orTemporary<unknown>(puzzle);
+  orTemporary<unknown>(words);
   if (puzzle.error || words.error) return [];
   const play = (puzzle.data.settings as { play?: { prefillPercent?: number } } | null)?.play;
   const percent = Number(play?.prefillPercent ?? 0);
@@ -104,8 +107,21 @@ export async function savePatch(
   assignmentId: string,
   patch: Record<string, string | null>,
   activeMs: number,
-): Promise<{ revision: number; filled: number }> {
+  expected?: Record<string, string | null>,
+): Promise<{ revision: number; filled: number; conflicts?: string[] }> {
   const attemptId = await requireAttemptId(studentId, assignmentId);
+  if (expected !== undefined) {
+    // Team boards say what they had seen in each cell, so a late save never replaces a teammate's newer letter (H-5)
+    return unwrapPlay(
+      await createSupabaseAdminClient().rpc("fn_crossword_team_save", {
+        p_student_id: studentId,
+        p_attempt_id: attemptId,
+        p_patch: patch as Json,
+        p_expected: expected as Json,
+        p_active_ms: activeMs,
+      }),
+    );
+  }
   return unwrapPlay(
     await createSupabaseAdminClient().rpc("fn_crossword_play_save", {
       p_student_id: studentId,
@@ -191,6 +207,7 @@ export async function loadResult(studentId: string, assignmentId: string): Promi
     db.from("crossword_puzzles").select("title, rows, cols").eq("id", access.puzzleId).single(),
     db.from("crossword_words").select("number, direction, row, col, length, single, clue").eq("puzzle_id", access.puzzleId).order("number").order("direction"),
   ]);
+  for (const r of [attemptRes, puzzleRes, wordsRes]) orTemporary<unknown>(r);
   if (attemptRes.error || puzzleRes.error || wordsRes.error) throw new PlayError("NOT_FOUND");
   const attempt = attemptRes.data;
   if (attempt.status !== "completed" && !access.readonly) return { status: "playing" };

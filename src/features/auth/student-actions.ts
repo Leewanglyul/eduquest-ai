@@ -8,6 +8,7 @@ import { AccountProvisioningError } from "@/features/accounts/errors";
 import type { ProvisionedStudentAccount } from "@/features/accounts/domain";
 import { requireRole, requireTeacherArea } from "@/lib/rbac/guards";
 import { IdentityError } from "@/features/identity/errors";
+import { TemporaryError } from "@/lib/temporary-error";
 import { EnrollmentError } from "@/features/enrollments/errors";
 import {
   addStudentToClassroom,
@@ -221,7 +222,8 @@ export async function setStudentPasswordAction(
   // Student-only: profiles.role is the source of truth. Teachers/admins are blocked here too.
   try {
     await requireRole("student");
-  } catch {
+  } catch (error) {
+    if (error instanceof TemporaryError) return { error: "비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요." };
     redirect("/student/sign-in");
   }
 

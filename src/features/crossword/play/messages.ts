@@ -73,13 +73,21 @@ export const PLAY_TEXT = {
   wrongSome: "아직 틀린 칸이 있어요. 조금만 더 살펴볼까요?",
   wrongCount: (n: number) => `틀린 칸이 ${n}개 있어요. 조금만 더 살펴볼까요?`,
   closedBanner: "수업에서 닫힌 퍼즐입니다.",
-  /** The server refused saving for a reason the student cannot fix here (signed out, no permission). */
-  blockedUnknown: "저장할 수 없어요. 다시 로그인해 주세요.",
+  /** The server refused saving for a reason the student cannot fix here (no permission, another student signed in on this device). */
+  blockedUnknown: "이 화면에서는 저장할 수 없어요. 퍼즐 목록에서 다시 열어 주세요.",
   // PM SP-3: the three save states
   saveSaved: "저장됨",
   saveSaving: "저장 중",
   saveOffline: "오프라인 · 아직 저장되지 않았어요",
   saveOfflineHelp: "연결되면 자동으로 저장돼요. 이 화면을 닫지 마세요.",
+  // The session ended while playing: the letters stay, signing in again (in a new tab) sends them
+  saveSignedOut: "로그인이 끝났어요 · 아직 저장되지 않았어요",
+  saveSignedOutHelp: "쓴 글자는 그대로 있어요. 이 화면을 닫지 말고 새 탭에서 다시 로그인한 뒤 돌아오면 자동으로 저장돼요.",
+  saveSignedOutLink: "새 탭에서 로그인하기",
+  /** The letters changed while the check was on its way: no mark is put on a letter that was not checked (H-4). */
+  checkChanged: "확인하는 동안 글자가 바뀌었어요. 다시 확인해 보세요.",
+  /** H-5: a teammate wrote there first; their letter stays. Never who. */
+  teammateFirst: "팀원이 먼저 고친 칸이 있어요. 팀원이 쓴 글자를 남겼어요.",
   composing: "조합 중",
   /** A character the puzzle does not take (PLAY-E5-1): a lone jamo keeps BAD_CHAR's "글자를 완성해 주세요.". */
   invalidChar: (mode: CrosswordInputMode) => (mode === "hangul" ? "한글 한 글자를 입력해 주세요." : "그 글자는 쓸 수 없어요."),
