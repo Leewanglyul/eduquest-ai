@@ -55,6 +55,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The stack's ports lie inside Linux's range for outgoing connections, so one could already be taken
+      # ("address already in use", 2027-01-01). Keep that range from using them.
+      - name: Reserve the local stack's ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start the local stack (applies every migration and the seed)
         run: pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,postgres-meta,supavisor,mailpit > /dev/null
       - run: pnpm env:local
