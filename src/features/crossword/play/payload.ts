@@ -1,8 +1,9 @@
 import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { PlayError, unwrapPlay } from "./errors";
+import { PlayError, orTemporary, unwrapPlay } from "./errors";
 import { requireAttemptId, requirePlayAccess } from "./access";
+import { ownerTag } from "./owner";
 import type { CheckMode } from "../generator/constants";
 import type { CrosswordInputMode, PlayLimits, PlayPayload, PlayWord, TeamInfo } from "./types";
 
@@ -31,6 +32,7 @@ export async function loadPlayPayload(studentId: string, assignmentId: string): 
       .order("direction"),
     db.from("crossword_assignments").select("closes_at").eq("id", assignmentId).single(),
   ]);
+  for (const r of [attemptRes, puzzleRes, wordsRes, assignmentRes]) orTemporary<unknown>(r);
   if (attemptRes.error || puzzleRes.error || wordsRes.error || assignmentRes.error) throw new PlayError("NOT_FOUND");
   const attempt = attemptRes.data;
   const puzzle = puzzleRes.data;
@@ -66,6 +68,7 @@ export async function loadPlayPayload(studentId: string, assignmentId: string): 
   return {
     v: 1,
     assignmentId,
+    owner: ownerTag(studentId, assignmentId),
     attempt: { status: attempt.status, revision: Number(attempt.revision) },
     puzzle: { title: puzzle.title, rows: puzzle.rows, cols: puzzle.cols, words, inputMode },
     given,
@@ -89,19 +92,22 @@ export async function loadTeamInfo(attemptId: string): Promise<TeamInfo> {
     .select("label, assignment_id, crossword_team_members(student_id)")
     .eq("attempt_id", attemptId)
     .single();
+  orTemporary<unknown>(teamRes);
   if (teamRes.error || !teamRes.data) throw new PlayError("NOT_FOUND");
   const members = ((teamRes.data.crossword_team_members ?? []) as { student_id: string }[]).map((m) => m.student_id);
   const assignment = await db.from("crossword_assignments").select("classroom_id").eq("id", teamRes.data.assignment_id).single();
+  orTemporary<unknown>(assignment);
   if (assignment.error) throw new PlayError("NOT_FOUND");
   let memberCount = 0;
   if (members.length > 0) {
-    const { count } = await db
+    const enrolled = await db
       .from("classroom_enrollments")
       .select("student_id", { count: "exact", head: true })
       .eq("classroom_id", assignment.data.classroom_id)
       .eq("status", "active")
       .in("student_id", members);
-    memberCount = count ?? 0;
+    orTemporary<unknown>(enrolled);
+    memberCount = enrolled.count ?? 0;
   }
   return { label: teamRes.data.label, memberCount };
 }

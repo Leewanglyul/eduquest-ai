@@ -1,6 +1,7 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { TemporaryError } from "@/lib/temporary-error";
 import { requireTeacherArea } from "./guards";
 
 export const TEACHER_SIGN_IN_PATH = "/teacher/sign-in";
@@ -13,7 +14,8 @@ export const TEACHER_SIGN_IN_PATH = "/teacher/sign-in";
 export async function requireTeacherAreaPage() {
   try {
     return await requireTeacherArea();
-  } catch {
+  } catch (err) {
+    if (err instanceof TemporaryError) throw err; // shown by app/error.tsx: signing in again would not help
     redirect(TEACHER_SIGN_IN_PATH);
   }
 }

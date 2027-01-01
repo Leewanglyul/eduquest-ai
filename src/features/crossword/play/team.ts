@@ -6,6 +6,8 @@
  *  K-1  the screen shows the server's cells overlaid by this student's unconfirmed cells (typed, not yet saved);
  *  K-2  the cells of the word being composed by the IME are never replaced while composing;
  *  K-3  the server keeps the last save of a cell; the next poll shows it to everyone;
+ *       except (H-5, PM 2027-01-01) over a teammate's letter the saver had not seen: that letter stays
+ *       (fn_crossword_team_save);
  *  K-4  a cell this student wrote that now belongs to a teammate is reported once, without saying who;
  *  K-5  an unconfirmed cell that has become given (a teammate revealed it) is dropped from what this student will send.
  */

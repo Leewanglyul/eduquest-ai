@@ -2,7 +2,7 @@ import "server-only";
 
 import { isCollabPlayEnabled } from "@/lib/flags";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { PlayError, unwrapPlay } from "./errors";
+import { PlayError, orTemporary, unwrapPlay } from "./errors";
 
 export const isUuid = (value: string): boolean =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -12,7 +12,7 @@ export const isUuid = (value: string): boolean =>
  * the profile of the signed-in user (session-derived identity) and get the student id from the database.
  */
 export async function getStudentIdForProfile(profileId: string): Promise<string> {
-  const { data } = await createSupabaseAdminClient().from("students").select("id").eq("profile_id", profileId).maybeSingle();
+  const data = orTemporary(await createSupabaseAdminClient().from("students").select("id").eq("profile_id", profileId).maybeSingle());
   if (!data) throw new PlayError("NOT_FOUND");
   return data.id;
 }
@@ -47,9 +47,10 @@ export async function requirePlayAccess(studentId: string, assignmentId: string)
   if (!row || !row.ok || !row.puzzle_id) {
     throw new PlayError(row?.reason === "CLOSED" ? "CLOSED" : row?.reason === "NOT_OPEN_YET" ? "NOT_OPEN_YET" : "NOT_FOUND");
   }
-  const mode = await db.from("crossword_assignments").select("play_mode").eq("id", assignmentId).single();
-  if (mode.error) throw new PlayError("NOT_FOUND");
-  const team = mode.data.play_mode === "team";
+  const mode = await db.from("crossword_assignments").select("play_mode").eq("id", assignmentId).maybeSingle();
+  const modeRow = orTemporary(mode);
+  if (!modeRow) throw new PlayError("NOT_FOUND");
+  const team = modeRow.play_mode === "team";
   if (team && !isCollabPlayEnabled()) throw new PlayError("NOT_FOUND");
   return {
     reason: row.reason === "OPEN" ? "OPEN" : "CLOSED",
@@ -67,16 +68,19 @@ export async function requirePlayAccess(studentId: string, assignmentId: string)
 export async function requireAttemptId(studentId: string, assignmentId: string): Promise<string> {
   if (!isUuid(assignmentId)) throw new PlayError("NOT_FOUND");
   const db = createSupabaseAdminClient();
-  const { data } = await db
-    .from("crossword_attempt_members")
-    .select("attempt_id")
-    .eq("assignment_id", assignmentId)
-    .eq("student_id", studentId)
-    .maybeSingle();
+  const data = orTemporary(
+    await db
+      .from("crossword_attempt_members")
+      .select("attempt_id")
+      .eq("assignment_id", assignmentId)
+      .eq("student_id", studentId)
+      .maybeSingle(),
+  );
   if (!data) throw new PlayError("NOT_FOUND");
   if (!isCollabPlayEnabled()) {
-    const mode = await db.from("crossword_assignments").select("play_mode").eq("id", assignmentId).single();
-    if (mode.error || mode.data.play_mode === "team") throw new PlayError("NOT_FOUND");
+    const mode = await db.from("crossword_assignments").select("play_mode").eq("id", assignmentId).maybeSingle();
+    const modeRow = orTemporary(mode);
+    if (!modeRow || modeRow.play_mode === "team") throw new PlayError("NOT_FOUND");
   }
   return data.attempt_id;
 }

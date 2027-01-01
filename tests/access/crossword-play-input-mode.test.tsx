@@ -149,7 +149,7 @@ const W = (number: number, direction: "across" | "down", row: number, col: numbe
 });
 const LIMITS: PlayLimits = { checkMode: "anytime", checksAllowed: 5, checksRemaining: 3, revealsAllowed: 2, revealsRemaining: 1, chosungAllowed: true };
 const payload = (inputMode: CrosswordInputMode, over: Partial<PlayPayload> = {}): PlayPayload => ({
-  v: 1, assignmentId: "a1", attempt: { status: "in_progress", revision: 3 },
+  v: 1, owner: "0".repeat(32), assignmentId: "a1", attempt: { status: "in_progress", revision: 3 },
   puzzle: { title: "세포 퍼즐", rows: 2, cols: 2, words: [W(1, "across", 0, 0, 2), W(2, "down", 0, 1, 2)], inputMode },
   given: {}, cells: {}, limits: LIMITS, readonly: false, closesAt: null, ...over,
 });

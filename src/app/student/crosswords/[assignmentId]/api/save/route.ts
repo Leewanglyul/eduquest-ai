@@ -8,6 +8,6 @@ type Context = { params: Promise<{ assignmentId: string }> };
 
 export async function POST(request: Request, context: Context) {
   return playRoute(request, context, { method: "POST", body: saveBodySchema }, ({ studentId, assignmentId, body }) =>
-    savePatch(studentId, assignmentId, body.patch, body.activeMs),
+    savePatch(studentId, assignmentId, body.patch, body.activeMs, body.expected),
   );
 }

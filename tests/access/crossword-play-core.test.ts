@@ -261,7 +261,7 @@ describe("play code never handles an answer (static)", () => {
   });
 
   // F3 added the server modules next to the pure core; they are checked by crossword-play-static.test.ts.
-  const SERVER_MODULES = new Set(["errors.ts", "access.ts", "payload.ts", "service.ts", "api-guard.ts"]);
+  const SERVER_MODULES = new Set(["errors.ts", "access.ts", "payload.ts", "service.ts", "api-guard.ts", "owner.ts"]);
   it("no database client, no select-star and no browser storage in the pure play core", () => {
     for (const f of files(dir).filter((x) => !SERVER_MODULES.has(path.basename(x)))) {
       const c = code(f);

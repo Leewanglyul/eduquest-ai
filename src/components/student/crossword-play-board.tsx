@@ -45,12 +45,12 @@ import { CompletionMoment } from "./completion-moment";
 import { ImeTrace } from "./ime-trace";
 import { ImeTracePanel } from "./ime-trace-panel";
 import { PlayClues } from "./play-clues";
-import { callPlay, makeSaveSender, makeTeamStateFetcher, type ApiResult } from "./play-api";
+import { callPlay as callPlayApi, makeSaveSender, makeTeamStateFetcher, type ApiResult } from "./play-api";
 import { PlayGrid } from "./play-grid";
 import { PlayTools } from "./play-tools";
 import { SaveIndicator, blockedText } from "./save-indicator";
 import { SaveQueue, type QueueSnapshot } from "./save-queue";
-import { applyResultOf, checkWithOneRetry, decidePoll, makeLockedRecovery, teacherCallDeadline } from "./team-board";
+import { applyResultOf, checkWithOneRetry, decidePoll, freshResults, makeLockedRecovery, teacherCallDeadline } from "./team-board";
 import { TeamNotice, TeamSyncNotice } from "./team-notice";
 import { TeamPoller, type ApplyResult } from "./team-poller";
 import { useGridInput } from "./use-grid-input";
@@ -67,6 +67,8 @@ const clearInputValidation = (message: string) => (isInputValidationMessage(mess
 export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
   const { assignmentId, puzzle } = payload;
   const words = puzzle.words;
+  /** Every call of this board carries the payload's owner tag (see PlayPayload.owner). */
+  const callPlay = <T,>(name: Parameters<typeof callPlayApi>[1], body?: object) => callPlayApi<T>(assignmentId, name, body, { owner: payload.owner });
   const resultHref = `/student/crosswords/${assignmentId}/result`;
 
   const [cells, setCells] = useState<Record<string, string>>(payload.cells);
@@ -87,6 +89,8 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
   const [wordText, setWordText] = useState("");
 
   const readOnly = payload.readonly || done || save.blocked !== null;
+  /** "Closed" is said only when it is true: another refusal has its own line in the save indicator. */
+  const closed = payload.readonly || save.blocked === "CLOSED" || save.blocked === "READONLY";
   const activeKeys = useRef<string[]>([]);
   const dirRef = useRef(sel.direction);
   dirRef.current = sel.direction;
@@ -120,7 +124,7 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
   const queue = useMemo(
     () =>
       new SaveQueue({
-        send: makeSaveSender(assignmentId),
+        send: makeSaveSender(assignmentId, payload.owner),
         onChange: setSave,
         initialRevision: payload.attempt.revision,
         // K-5, team mode only: a refused save because a teammate revealed a cell drops that cell and sends the rest
@@ -132,10 +136,16 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
                 },
                 () => givenRef.current,
               ),
+              // H-5: what this student saw before typing goes with the save; a teammate's newer letter wins and is shown
+              seen: (key: string) => cellsRef.current[key] ?? null,
+              onConflict: async () => {
+                setMessage(PLAY_TEXT.teammateFirst);
+                await pollerRef.current?.resync();
+              },
             }
           : {}),
       }),
-    [assignmentId, payload.attempt.revision, payload.team],
+    [assignmentId, payload.owner, payload.attempt.revision, payload.team],
   );
 
   // ---- intents from the IME controller -> board state ----------------------------------------------------------
@@ -265,6 +275,8 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") hide();
+      // back on this screen, perhaps after signing in again in another tab: try what is waiting now
+      else if (navigator.onLine) queue.setOnline(true);
     };
     const tick = setInterval(() => {
       if (document.visibilityState === "visible" && Date.now() - lastInputAt.current < 10_000) queue.addActiveMs(1000);
@@ -368,7 +380,7 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
   useEffect(() => {
     if (!team || payload.readonly || payload.attempt.status === "completed") return;
     const poller = new TeamPoller({
-      fetchState: makeTeamStateFetcher(assignmentId),
+      fetchState: makeTeamStateFetcher(assignmentId, payload.owner),
       onState: (s) => applyRef.current(s),
       onStop: (code) => setMessage(playMessage(code)),
       onHealth: setSyncDegraded,
@@ -417,7 +429,7 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
 
   const doCallTeacher = async () => {
     if (!team || finished.current || readOnly) return;
-    const r = await callPlay<HelpCall>(assignmentId, "help", {});
+    const r = await callPlay<HelpCall>("help", {});
     if (r.ok) {
       setTeacherCallOpen(true);
       setMessage(PLAY_TEXT.callTeacherSent);
@@ -437,7 +449,8 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
     const saved = await queue.idle();
     if (!saved) {
       const b = queue.snapshot.blocked;
-      setMessage(b ? blockedText(b) : `${PLAY_TEXT.saveOffline}. ${PLAY_TEXT.saveOfflineHelp}`);
+      if (!b && queue.snapshot.state === "signedOut") setMessage(PLAY_TEXT.saveSignedOutHelp);
+      else setMessage(b ? blockedText(b) : `${PLAY_TEXT.saveOffline}. ${PLAY_TEXT.saveOfflineHelp}`);
       return null;
     }
     // I-7, team mode: teammates move the shared revision too; the newest one known (own save or team-state) is current
@@ -447,6 +460,10 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
   const fail = (r: Extract<ApiResult<unknown>, { ok: false }>) => {
     if (r.kind === "offline") {
       setMessage(`${PLAY_TEXT.saveOffline}. ${PLAY_TEXT.saveOfflineHelp}`);
+      return;
+    }
+    if (r.kind === "signedOut") {
+      setMessage(PLAY_TEXT.saveSignedOutHelp);
       return;
     }
     if (r.code === "STALE" && team) {
@@ -468,11 +485,15 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
     const rev = await savedRevision();
     if (rev === null) return;
     const keys = scope === "cell" ? [sel.key] : scope === "word" && word ? wordCells(word) : [];
+    /** What was on screen when the (last) check went out. */
+    let asked: Record<string, string> = {};
     // K-6, P3-D6: in team mode a STALE check polls and retries exactly once; individual mode does not retry
     const r = await checkWithOneRetry({
       team: team !== null,
-      check: (baseRevision) =>
-        callPlay<{ results: CheckResult[]; checksRemaining: number | null }>(assignmentId, "check", { scope, keys, baseRevision }),
+      check: (baseRevision) => {
+        asked = { ...cellsRef.current, ...givenRef.current };
+        return callPlay<{ results: CheckResult[]; checksRemaining: number | null }>("check", { scope, keys, baseRevision });
+      },
       firstRevision: rev,
       pollNow: async () => {
         await pollerRef.current?.pollNow();
@@ -483,9 +504,11 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
     if (!r.ok && r.kind === "busy") return setMessage(PLAY_TEXT.checkBusy);
     if (!r.ok && r.kind === "skipped") return;
     if (!r.ok) return fail(r);
-    setMarks((prev) => ({ ...prev, ...Object.fromEntries(r.data.results.map((x) => [x.key, x.status])) }));
+    const fresh = freshResults(r.data.results, asked, { ...cellsRef.current, ...givenRef.current });
+    setMarks((prev) => ({ ...prev, ...Object.fromEntries(fresh.map((x) => [x.key, x.status])) }));
     setLimits((l) => ({ ...l, checksRemaining: r.data.checksRemaining }));
-    const wrong = r.data.results.filter((x) => x.status === "wrong").length;
+    const wrong = fresh.filter((x) => x.status === "wrong").length;
+    if (wrong === 0 && fresh.length < r.data.results.length) return setMessage(PLAY_TEXT.checkChanged);
     setMessage(wrong === 0 ? "확인했어요. 지금까지 쓴 칸은 모두 맞아요." : `다시 볼 칸이 ${wrong}개 있어요.`);
   };
 
@@ -495,9 +518,15 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
     if (!window.confirm(`이 칸의 글자를 알려 줄까요? 남은 횟수 ${limits.revealsRemaining}번`)) return;
     const rev = await savedRevision();
     if (rev === null) return;
-    const r = await callPlay<{ key: string; char: string; revealsRemaining: number }>(assignmentId, "reveal", { key: sel.key, baseRevision: rev });
+    const r = await callPlay<{ key: string; char: string; revealsRemaining: number }>("reveal", { key: sel.key, baseRevision: rev });
     if (!r.ok) return fail(r);
     queue.discard(r.data.key); // the server already holds this cell
+    // the refs are current; `cells`, `given` and `word` of this closure may be older than what was typed meanwhile
+    const nextGiven = { ...givenRef.current, [r.data.key]: r.data.char };
+    const nextCells = { ...cellsRef.current };
+    delete nextCells[r.data.key];
+    givenRef.current = nextGiven;
+    cellsRef.current = nextCells;
     setGiven((g) => ({ ...g, [r.data.key]: r.data.char }));
     setCells((c) => {
       const next = { ...c };
@@ -506,20 +535,12 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
     });
     setLimits((l) => ({ ...l, revealsRemaining: r.data.revealsRemaining }));
     setMessage("글자 하나를 알려 줬어요.");
-    if (word) {
-      const keys = wordCells(word);
-      grid.setWord({
-        length: keys.length,
-        selected: Math.max(0, keys.indexOf(sel.key)),
-        cells: keys.map((k) => (k === r.data.key ? r.data.char : (cells[k] ?? given[k] ?? ""))),
-        locked: keys.map((k) => Boolean(given[k]) || k === r.data.key),
-      });
-    }
+    mirrorWord(nextCells, nextGiven);
   };
 
   const doChosung = async () => {
     if (!word || finished.current) return;
-    const r = await callPlay<{ chosung: string }>(assignmentId, "chosung", { number: word.number, direction: word.direction });
+    const r = await callPlay<{ chosung: string }>("chosung", { number: word.number, direction: word.direction });
     if (!r.ok) return fail(r);
     setChosungHints((c) => ({ ...c, [`${word.number}${word.direction}`]: r.data.chosung }));
     setMessage("초성을 보여 줬어요.");
@@ -529,7 +550,7 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
     if (finished.current) return;
     const rev = await savedRevision();
     if (rev === null) return;
-    const r = await callPlay<SubmitResult>(assignmentId, "submit", { baseRevision: rev });
+    const r = await callPlay<SubmitResult>("submit", { baseRevision: rev });
     if (!r.ok) return fail(r);
     if (r.data.result === "completed") {
       if (team) {
@@ -598,7 +619,7 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
         <SaveIndicator snapshot={save} />
       </header>
 
-      {readOnly && !done ? (
+      {closed && !done ? (
         <p role="alert" className="mt-2 rounded border border-slate-600 bg-slate-100 px-3 py-2 text-sm">
           {PLAY_TEXT.closedBanner} 쓴 글자는 그대로 볼 수 있어요.
         </p>
@@ -624,7 +645,7 @@ export function CrosswordPlayBoard({ payload }: { payload: PlayPayload }) {
 
       <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
         <div className="min-w-0">
-          <div ref={gridRegion} role="region" aria-label="퍼즐 판 (가로로 밀어서 볼 수 있어요)" tabIndex={0} className="play-grid-box max-h-[55dvh] overflow-auto rounded lg:max-h-[calc(100dvh-13rem)]">
+          <div ref={gridRegion} role="region" aria-label="퍼즐 판 (가로로 밀어서 볼 수 있어요)" tabIndex={0} className="play-grid-box max-h-[42dvh] sm:max-h-[55dvh] overflow-auto rounded lg:max-h-[calc(100dvh-13rem)]">
             <PlayGrid
               label={`${puzzle.title} 퍼즐 판`}
               rows={puzzle.rows}

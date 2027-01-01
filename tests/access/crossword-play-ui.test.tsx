@@ -233,10 +233,20 @@ describe("save indicator (PM SP-3)", () => {
   it("a refusal shows its own reason, not the indicator", () => {
     const closed = text(renderToStaticMarkup(<SaveIndicator snapshot={snap("saved", "READONLY")} />));
     expect(closed).toContain("수업에서 닫힌 퍼즐입니다");
-    const signedOut = text(renderToStaticMarkup(<SaveIndicator snapshot={snap("saved", "UNKNOWN")} />));
-    expect(signedOut).toContain("다시 로그인");
-    expect(signedOut).not.toContain("닫힌");
+    const other = text(renderToStaticMarkup(<SaveIndicator snapshot={snap("saved", "UNKNOWN")} />));
+    expect(other).toContain("퍼즐 목록에서 다시 열어 주세요");
+    expect(other).not.toContain("닫힌");
     expect(renderToStaticMarkup(<SaveIndicator snapshot={snap("saved", "READONLY")} />)).toContain('data-save-state="blocked"');
+  });
+});
+
+describe("signed out while playing (H-2)", () => {
+  it("says the letters are kept and opens sign-in in a new tab; it is not a refusal", () => {
+    const html = renderToStaticMarkup(<SaveIndicator snapshot={{ state: "signedOut", revision: 1, blocked: null, pendingCells: 2 }} />);
+    expect(html).toContain('data-save-state="signedOut"');
+    expect(html).toMatch(/<a href="\/student\/sign-in" target="_blank"/);
+    expect(html).toContain("쓴 글자는 그대로 있어요");
+    expect(html).not.toContain("닫힌");
   });
 });
 
@@ -263,7 +273,7 @@ describe("hint tools", () => {
   it("used-up tools are disabled, not hidden; everything is disabled when read-only; submit waits for a full grid", () => {
     const used = render(limits({ checksRemaining: 0, revealsRemaining: 0 }));
     expect((used.match(/disabled=""/g) ?? []).length).toBe(2);
-    expect((render(limits({}), true).match(/disabled=""/g) ?? []).length).toBe(4);
+    expect((render(limits({}), true).match(/disabled=""/g) ?? []).length).toBe(6); // four tools and the two phone openers
     expect(render(limits({}), false, false)).toMatch(/disabled=""[^>]*>제출/);
   });
   it("buttons are at least 48px tall and the group is labelled", () => {
@@ -271,6 +281,13 @@ describe("hint tools", () => {
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="도구"');
     expect((html.match(/min-h-12/g) ?? []).length).toBe((html.match(/<button/g) ?? []).length);
+  });
+  it("phone: 확인 and 도움 are closed openers that name what they control, and exist below 640px only (H-6)", () => {
+    const html = render(limits({}));
+    for (const id of ["play-tools-check", "play-tools-help"]) {
+      expect(html).toMatch(new RegExp(`sm:hidden"[^>]*aria-expanded="false"[^>]*aria-controls="${id}"`));
+      expect(html).toMatch(new RegExp(`id="${id}" class="hidden [^"]*sm:contents"`));
+    }
   });
   it("the wording is about tools, never about penalties", () => {
     expect(text(render(limits({})))).not.toMatch(FORBIDDEN);
